@@ -2,7 +2,13 @@
 
 import torch
 import torch.nn.functional as F
-from torch.cuda.amp import custom_bwd, custom_fwd
+try:  # torch >= 2.4 (torch.cuda.amp.custom_* is deprecated)
+    from functools import partial
+    from torch.amp import custom_bwd, custom_fwd
+    custom_fwd = partial(custom_fwd, device_type="cuda")
+    custom_bwd = partial(custom_bwd, device_type="cuda")
+except ImportError:
+    from torch.cuda.amp import custom_bwd, custom_fwd
 
 from einops import rearrange, repeat
 

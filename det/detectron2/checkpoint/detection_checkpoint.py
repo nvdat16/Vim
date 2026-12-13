@@ -111,7 +111,10 @@ class DetectionCheckpointer(Checkpointer):
         return loaded
 
     def _torch_load(self, f):
-        return super()._load_file(f)
+        # torch >= 2.6 defaults to weights_only=True, which cannot read
+        # checkpoints that store extra Python objects (e.g. training args).
+        with PathManager.open(f, "rb") as file:
+            return torch.load(file, map_location=torch.device("cpu"), weights_only=False)
 
     def _load_model(self, checkpoint):
         if checkpoint.get("matching_heuristics", False):

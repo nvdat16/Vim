@@ -11,7 +11,10 @@ import torch.nn.functional as F
 from einops import rearrange, repeat
 from torch import Tensor
 from torch.profiler import ProfilerActivity, profile, record_function
-from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer
+try:
+    from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer
+except ImportError:  # removed in recent transformers; only used for LM text generation
+    GreedySearchDecoderOnlyOutput = SampleDecoderOnlyOutput = TextStreamer = None
 
 
 @dataclass

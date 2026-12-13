@@ -39,6 +39,31 @@
 
 `bash scripts/eval_vim_tiny_vimdet.sh`
 
+## Train VimDet on a Custom (YOLO-format) Dataset
+
+Works with recent torch / CUDA (tested target: Kaggle, torch 2.11 + CUDA 13, T4).
+A ready-to-run Kaggle notebook is in [`notebooks/kaggle_vimdet_yolo.ipynb`](../notebooks/kaggle_vimdet_yolo.ipynb).
+
+```bash
+# 1. build causal-conv1d, mamba and detectron2 (argument = GPU compute capability, 7.5 for T4)
+bash det/scripts/install_env.sh 7.5
+
+# 2. convert YOLO labels to COCO json
+python det/tools/yolo2coco.py --data-root /path/to/yolo_dataset --out-dir /path/to/coco
+
+# 3. train (settings are read from environment variables, see the config header)
+cd det
+wget https://huggingface.co/hustvl/Vim-tiny/resolve/main/vim_tiny_73p1.pth
+DATA_DIR=/path/to/coco PRETRAINED=vim_tiny_73p1.pth EPOCHS=30 \
+  python tools/lazyconfig_train_net.py --num-gpus 1 --resume \
+  --config-file projects/ViTDet/configs/Custom/vimdet_t_custom.py train.output_dir=./output
+
+# 4. draw predictions
+DATA_DIR=/path/to/coco python tools/predict.py \
+  --config-file projects/ViTDet/configs/Custom/vimdet_t_custom.py \
+  --weights output/model_final.pth --input /path/to/images --output vis/
+```
+
 ---
 
 

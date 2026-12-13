@@ -20,7 +20,8 @@ from .utils import (
 from .vit import SimpleFeaturePyramid
 # add the root path to the system path
 import sys, os
-# import the parent directory of the current cwd
+# <repo>/vim, located from this file so training can be launched from any directory
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../vim")))
 sys.path.append(os.path.dirname(os.getcwd()) + "/vim")
 from models_mamba import VisionMamba, layer_norm_fn, rms_norm_fn, RMSNorm
 from utils import interpolate_pos_embed
@@ -95,17 +96,26 @@ class VisionMambaDet(VisionMamba, Backbone):
             self.apply(_init_weights)
             logger = logging.getLogger(__name__)
 
-            state_dict = torch.load(pretrained, map_location="cpu")
-            state_dict_model = state_dict["model"]
-            state_dict_model.pop("head.weight")
-            state_dict_model.pop("head.bias")
-            # pop rope
-            state_dict_model.pop("rope.freqs_cos")
-            state_dict_model.pop("rope.freqs_sin")
+            # weights_only=False: ImageNet checkpoints also store the training args
+            state_dict = torch.load(pretrained, map_location="cpu", weights_only=False)
+            state_dict_model = state_dict.get("model", state_dict)
+            # classification head, rope buffers and class token are not used for detection
+            for key in ["head.weight", "head.bias", "rope.freqs_cos", "rope.freqs_sin", "cls_token"]:
+                state_dict_model.pop(key, None)
 
-            if self.patch_embed.patch_size[-1] != state_dict["model"]["patch_embed.proj.weight"].shape[-1]:
+            if self.patch_embed.patch_size[-1] != state_dict_model["patch_embed.proj.weight"].shape[-1]:
                 state_dict_model.pop("patch_embed.proj.weight")
                 state_dict_model.pop("patch_embed.proj.bias")
+
+            # ImageNet checkpoints may keep a class token in pos_embed (first or middle position);
+            # the detection backbone has none, so drop it before interpolating.
+            pos_embed = state_dict_model["pos_embed"]
+            num_tokens = pos_embed.shape[1]
+            if not self.if_cls_token and int(math.sqrt(num_tokens)) ** 2 != num_tokens:
+                model_name = str(getattr(state_dict.get("args"), "model", ""))
+                idx = (num_tokens - 1) // 2 if "mid" in model_name else 0
+                state_dict_model["pos_embed"] = torch.cat([pos_embed[:, :idx], pos_embed[:, idx + 1:]], dim=1)
+                logger.info(f"Removed class token at position {idx} from pretrained pos_embed")
             interpolate_pos_embed(self, state_dict_model)
 
             res = self.load_state_dict(state_dict_model, strict=False) 

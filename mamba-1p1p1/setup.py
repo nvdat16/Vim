@@ -124,7 +124,7 @@ def check_if_cuda_home_none(global_option: str) -> None:
 
 
 def append_nvcc_threads(nvcc_extra_args):
-    return nvcc_extra_args + ["--threads", "4"]
+    return nvcc_extra_args + ["--threads", os.getenv("NVCC_THREADS", "4")]
 
 
 cmdclass = {}
@@ -173,22 +173,17 @@ if not SKIP_CUDA_BUILD:
                     "Note: make sure nvcc has a supported version by running nvcc -V."
                 )
 
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_53,code=sm_53")
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_62,code=sm_62")
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_70,code=sm_70")
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_72,code=sm_72")
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_80,code=sm_80")
-        cc_flag.append("-gencode")
-        cc_flag.append("arch=compute_87,code=sm_87")
-
-        if bare_metal_version >= Version("11.8"):
-            cc_flag.append("-gencode")
-            cc_flag.append("arch=compute_90,code=sm_90")
+        # Set TORCH_CUDA_ARCH_LIST (e.g. "7.5" for T4) to build only for your GPU;
+        # torch then adds the matching -gencode flags by itself.
+        if not os.getenv("TORCH_CUDA_ARCH_LIST"):
+            archs = ["53", "62", "70", "72", "80", "87"]
+            if bare_metal_version >= Version("11.8"):
+                archs.append("90")
+            if bare_metal_version >= Version("13.0"):
+                # CUDA 13 dropped GPUs older than sm_75
+                archs = ["75"] + [a for a in archs if int(a) >= 75]
+            for arch in archs:
+                cc_flag += ["-gencode", f"arch=compute_{arch},code=sm_{arch}"]
 
 
     # HACK: The compiler flag -D_GLIBCXX_USE_CXX11_ABI is set to be the same as
