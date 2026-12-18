@@ -124,6 +124,10 @@ def append_nvcc_threads(nvcc_extra_args):
     return nvcc_extra_args + ["--threads", os.getenv("NVCC_THREADS", "4")]
 
 
+# Recent torch headers require C++20; older torch builds fine with C++17.
+_torch_all_h = os.path.join(os.path.dirname(torch.__file__), "include", "torch", "csrc", "api", "include", "torch", "all.h")
+CXX_STD = "-std=c++20" if os.path.exists(_torch_all_h) and "C++20" in open(_torch_all_h).read() else "-std=c++17"
+
 cmdclass = {}
 ext_modules = []
 
@@ -194,10 +198,10 @@ if not SKIP_CUDA_BUILD:
 
     if HIP_BUILD:
         extra_compile_args = {
-            "cxx": ["-O3", "-std=c++17"],
+            "cxx": ["-O3", CXX_STD],
             "nvcc": [
                 "-O3",
-                "-std=c++17",
+                CXX_STD,
                 f"--offload-arch={os.getenv('HIP_ARCHITECTURES', 'native')}",
                 "-U__CUDA_NO_HALF_OPERATORS__",
                 "-U__CUDA_NO_HALF_CONVERSIONS__",
