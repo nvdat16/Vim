@@ -45,7 +45,7 @@ Works with recent torch / CUDA (tested target: Kaggle, torch 2.11 + CUDA 13, T4)
 A ready-to-run Kaggle notebook is in [`notebooks/kaggle_vimdet_yolo.ipynb`](../notebooks/kaggle_vimdet_yolo.ipynb).
 
 ```bash
-# 1. build causal-conv1d, mamba and detectron2 (argument = GPU compute capability, 7.5 for T4)
+# 1. build causal-conv1d, mamba and detectron2 (optional argument: GPU compute capability, default = this GPU)
 bash det/scripts/install_env.sh 7.5
 
 # 2. convert YOLO labels to COCO json

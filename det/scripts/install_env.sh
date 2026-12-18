@@ -3,8 +3,8 @@
 # into the current Python environment (torch must already be installed).
 #
 # Usage:  bash det/scripts/install_env.sh [CUDA_ARCH]
-#   CUDA_ARCH  compute capability to build for, e.g. 7.5 (T4), 8.0 (A100), 8.6 (RTX 30xx).
-#              Building for one GPU is much faster than the default list.
+#   CUDA_ARCH  compute capability to build for, e.g. 7.5 (T4), 8.0 (A100), 12.1 (GB10).
+#              Default: the GPU of this machine.
 #
 # Built wheels are kept in $WHEEL_DIR (default: <repo>/wheels) and reused next time.
 set -e
@@ -13,7 +13,9 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 WHEEL_DIR=${WHEEL_DIR:-$REPO/wheels}
 mkdir -p "$WHEEL_DIR"
 
-[ -n "$1" ] && export TORCH_CUDA_ARCH_LIST="$1"
+ARCH=${1:-$(python -c "import torch; print('%d.%d' % torch.cuda.get_device_capability())")}
+export TORCH_CUDA_ARCH_LIST="$ARCH"
+echo "Building for CUDA arch $ARCH"
 export MAX_JOBS=${MAX_JOBS:-2}            # parallel compile jobs (more jobs = more RAM)
 export NVCC_THREADS=${NVCC_THREADS:-2}
 export CAUSAL_CONV1D_FORCE_BUILD=TRUE     # build from this repo instead of downloading
