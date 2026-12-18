@@ -14,7 +14,10 @@ import subprocess
 
 import urllib.request
 import urllib.error
-from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
+try:  # setuptools >= 70.1 ships bdist_wheel; wheel.bdist_wheel is deprecated
+    from setuptools.command.bdist_wheel import bdist_wheel as _bdist_wheel
+except ImportError:
+    from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
 
 import torch
 from torch.utils.cpp_extension import (

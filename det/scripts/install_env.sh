@@ -21,7 +21,7 @@ export NVCC_THREADS=${NVCC_THREADS:-2}
 export CAUSAL_CONV1D_FORCE_BUILD=TRUE     # build from this repo instead of downloading
 export MAMBA_FORCE_BUILD=TRUE             # (Vim's mamba is modified, upstream wheels do not work)
 
-pip install -q timm==0.4.12 einops ninja packaging
+pip install -q setuptools wheel ninja packaging timm==0.4.12 einops
 
 build_wheel() {  # build_wheel <source dir> <wheel name>
   if ls "$WHEEL_DIR"/$2-*.whl >/dev/null 2>&1; then
