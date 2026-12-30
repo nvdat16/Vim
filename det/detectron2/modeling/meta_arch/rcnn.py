@@ -155,7 +155,7 @@ class GeneralizedRCNN(nn.Module):
         else:
             gt_instances = None
 
-        features = self.backbone(images.tensor)
+        features = self.extract_features(images)
 
         if self.proposal_generator is not None:
             proposals, proposal_losses = self.proposal_generator(images, features, gt_instances)
@@ -201,7 +201,7 @@ class GeneralizedRCNN(nn.Module):
         assert not self.training
 
         images = self.preprocess_image(batched_inputs)
-        features = self.backbone(images.tensor)
+        features = self.extract_features(images)
 
         if detected_instances is None:
             if self.proposal_generator is not None:
@@ -219,6 +219,12 @@ class GeneralizedRCNN(nn.Module):
             assert not torch.jit.is_scripting(), "Scripting is not supported for postprocess."
             return GeneralizedRCNN._postprocess(results, batched_inputs, images.image_sizes)
         return results
+
+    def extract_features(self, images: ImageList) -> Dict[str, torch.Tensor]:
+        """
+        Backbone features of the preprocessed images. Hook for subclasses (e.g. LightDistillRCNN).
+        """
+        return self.backbone(images.tensor)
 
     def preprocess_image(self, batched_inputs: List[Dict[str, torch.Tensor]]):
         """

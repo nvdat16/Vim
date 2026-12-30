@@ -64,6 +64,34 @@ DATA_DIR=/path/to/coco python tools/predict.py \
   --weights output/model_final.pth --input /path/to/images --output vis/
 ```
 
+## Low-light Detection: VimDet + LCE + DiffKD
+
+Port of RT-DETR-DiffKD with VimDet-Tiny as the student (code: `detectron2/modeling/diffkd/`).
+
+```text
+ I_low ─┬─> Vim + feature pyramid ─> FiLM(1 − L_low) ─> RPN + Cascade heads ─> boxes
+        ├─> LCE ─> L_low ─────────────┘        ▲ loss_kd (on p3 / p4 / p5)
+        │            └──────> ⊕ ──> KD-Diffusion(F_s, F_t | cond)
+        │                     ▲                ▲ F_t (teacher features)
+        └─> Retinexformer (frozen) ─> I_enh ─> LCE ─> L_enh (to ⊕)
+```
+
+Copy the Retinexformer checkpoint `LOL_v2_real.pth` to `det/pretrained/` (or set `TEACHER`), then train as above with the
+DiffKD config:
+
+```bash
+DATA_DIR=/path/to/coco PRETRAINED=vim_tiny_73p1.pth TEACHER=pretrained/LOL_v2_real.pth EPOCHS=30 \
+  python tools/lazyconfig_train_net.py --num-gpus 1 --resume \
+  --config-file projects/ViTDet/configs/Custom/vimdet_t_custom_diffkd.py train.output_dir=./output_diffkd
+```
+
+- To start from a trained VimDet baseline, add `train.init_checkpoint=output/model_final.pth`.
+- Evaluation and `tools/predict.py` work with the same config. They do not need the teacher.
+- Two losses are added to the log: `loss_darkness` (LCE supervision) and `loss_kd`. If `loss_kd` dominates, lower
+  `model.distiller.loss_weight` (default 1.0).
+- Ablations: `model.use_lce=False` (KD only), `model.distiller=null` (LCE only),
+  `model.distiller.lce_fusion_mode=residual|add|diff|concat|both`.
+
 ---
 
 
